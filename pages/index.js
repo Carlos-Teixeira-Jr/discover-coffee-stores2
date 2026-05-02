@@ -14,6 +14,7 @@ import { isEmpty } from '../utils';
 export async function getStaticProps(context){
 
   const coffeeStores = await fetchCoffeeStores();
+  console.log("🚀 ~ getStaticProps ~ coffeeStores:", coffeeStores)
 
   return {
     //Isso faz com que "props" receba como valor o array de objetos "coffeeStores" que contém a lista de coffe shops que serão mostradas na Home page;
