@@ -14,7 +14,6 @@ import { isEmpty } from '../utils';
 export async function getStaticProps(context){
 
   const coffeeStores = await fetchCoffeeStores();
-  console.log("🚀 ~ getStaticProps ~ coffeeStores:", coffeeStores)
 
   return {
     //Isso faz com que "props" receba como valor o array de objetos "coffeeStores" que contém a lista de coffe shops que serão mostradas na Home page;
@@ -31,7 +30,7 @@ export default function Home(props) {
   //Constante que permite usar o Hook que usa a API GeoLocation;
   const {handleTrackLocation, locationErrorMsg, isFindingLocation} = 
     useTrackLocation();
-  //const [coffeeStores, setCoffeeStores] = useState("");
+    const [isLoadingCoffeeStores, setIsLoadingCoffeeStores] = useState(false);
   const [coffeeStoresError, setCoffeeStoresError] = useState(null);
   const { dispatch, state } = useContext(StoreContext);
   const { coffeeStores, latLong } = state;
@@ -41,25 +40,31 @@ export default function Home(props) {
     async function setCoffeeStoresByLocation() {
       if (latLong) {
         try {
-          const response = await fetch(`/api/getCoffeeStoresByLocation?latLong=${latLong}&limit=30`);
+          setIsLoadingCoffeeStores(true);
+
+          const response = await fetch(
+            `/api/getCoffeeStoresByLocation?latLong=${latLong}&limit=30`
+          );
 
           const coffeeStores = await response.json();
 
-          //set coffee stores
           dispatch({
             type: ACTION_TYPES.SET_COFFEE_STORES,
             payload: {
               coffeeStores
             }
           });
+
           setCoffeeStoresError("");
         } catch (error) {
-          //set error
           console.log({ error });
-          setCoffeeStoresError(error.message)
+          setCoffeeStoresError(error.message);
+        } finally {
+          setIsLoadingCoffeeStores(false);
         }
       }
     }
+
     setCoffeeStoresByLocation();
   }, [latLong]);
   
@@ -89,7 +94,16 @@ export default function Home(props) {
       </Head>
     
       <main className={styles.main}>
-        <Banner buttonText={isFindingLocation ? "Locating..." : "View stores nearby"} handleOnClick={handleOnBannerBtnClick}/>
+        <Banner
+          buttonText={
+            isFindingLocation
+              ? "Encontrando sua localização..."
+              : isLoadingCoffeeStores
+              ? "Procurando cafeterias..."
+              : "Ver cafeterias próximas a você"
+          }
+          handleOnClick={handleOnBannerBtnClick}
+        />
 
         {locationErrorMsg && <p>Something went wrong:{locationErrorMsg}</p>}
         {coffeeStoresError && <p>Something went wrong:{coffeeStoresError}</p>}
@@ -106,14 +120,17 @@ export default function Home(props) {
 
         {coffeeStores.length > 0 && (
           <div className={styles.sectionWrapper}>
-            <h2 className={styles.heading2}>Stores near me</h2>
+            <h2 className={styles.heading2}>Cafeterias próximas de mim</h2>
             <div className={styles.cardLayout}>
               {coffeeStores.map((coffeeStore) => {
                 return (
                   <Card
                     key={coffeeStore.id}
                     name={coffeeStore.name}
-                    imgUrl={coffeeStore.imgUrl || "https://images.unsplash.com/photo-1504753793650-d4a2b783c15e?ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&ixlib=rb-1.2.1&auto=format&fit=crop&w=2000&q=80"}
+                    imgUrl={
+                      coffeeStore.imgUrl ||
+                      "https://images.unsplash.com/photo-1504753793650-d4a2b783c15e"
+                    }
                     href={`/coffee-store/${coffeeStore.id}`}
                     className={styles.card}
                   />
@@ -126,7 +143,7 @@ export default function Home(props) {
         <div className={styles.sectionWrapper}>
           {props.coffeeStores.length > 0 && (
             <>
-              <h2 className={styles.heading2}>Rio Grande Coffee Stores</h2>
+              <h2 className={styles.heading2}>Cafeterias em Rio Grande</h2>
               <div className={styles.cardLayout}>
                 {props.coffeeStores.map((coffeeStore) => {
                   return (

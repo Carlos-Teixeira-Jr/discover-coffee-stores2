@@ -94,43 +94,65 @@ const CoffeeStore = (initialProps) => {
   }
 
   useEffect(() => {
-    if(isEmpty(initialProps.coffeeStore)){
-      if(coffeeStores.length > 0) {
-        const coffeStoreFromContext = coffeeStores.find(
-          (coffeeStore) => {
-            return coffeeStore.id.toString() === id;//dynamic id
-          }
-        );
+    async function handleCoffeeStoreFlow() {
+      let store = initialProps.coffeeStore;
 
-        if(coffeStoreFromContext){
-          setCoffeeStore(coffeStoreFromContext);
-          handleCreateCoffeeStore(coffeStoreFromContext);
-        }
+      if (isEmpty(store) && coffeeStores.length > 0) {
+        store = coffeeStores.find(
+          (coffeeStore) => coffeeStore.id.toString() === id
+        );
       }
-    }else{
-      //SSG
-      handleCreateCoffeeStore(initialProps.coffeeStore);
+
+      if (!store) return;
+
+      setCoffeeStore(store);
+
+      try {
+        // tenta buscar no banco primeiro
+        const response = await fetch(`/api/getCoffeeStoreById?id=${id}`);
+        const dbStore = await response.json();
+
+        if (dbStore?.length > 0) {
+          setVotingCount(dbStore[0].voting);
+          setCoffeeStore(dbStore[0]);
+        } else {
+          // só cria se não existir
+          await handleCreateCoffeeStore(store);
+        }
+      } catch (err) {
+        console.log("Erro ao buscar/criar cafeteria:", err);
+        setHasError(true);
+      }
     }
-  }, [id, initialProps.coffeeStore]);
+
+    handleCoffeeStoreFlow();
+  }, [id, initialProps.coffeeStore, coffeeStores]);
 
   //Variáveis em formato destructuring, precisam ser declaradas após a checagem de FALLBACK pois antes disso a página pode ainda não ter sido gerada;
   const {name,address,locality, imgUrl} = coffeeStore;
-
   const [votingCount, setVotingCount] = useState(0);
+  const [hasError, setHasError] = useState(false);
+  const [isVoting, setIsVoting] = useState(false);
+  const [isReturningHome, setIsReturningHome] = useState(false);
 
-  const {data, error} = useSWR(`/api/getCoffeeStoreById?id=${id}`, fetcher);
-
-  useEffect(() => {
-    if(data && data.length > 0) {
-
-      setCoffeeStore(data[0]);
-      setVotingCount(data[0].voting)
-    }
-  },[data])
-
-  const handleUpvoteButton = async () => {
+  const handleBackHome = async () => {
+    if (isReturningHome) return;
 
     try {
+      setIsReturningHome(true);
+
+      await router.push("/");
+    } catch (error) {
+      console.log("Erro ao voltar para home:", error);
+      setIsReturningHome(false);
+    }
+  };
+
+  const handleUpvoteButton = async () => {
+    if (isVoting) return;
+
+    try {
+      setIsVoting(true);
 
       const response = await fetch("/api/favouriteCoffeeStoreById", {
         method: "PUT",
@@ -139,23 +161,40 @@ const CoffeeStore = (initialProps) => {
         },
         body: JSON.stringify({
           id,
-        })
+        }),
       });
 
       const dbCoffeeStore = await response.json();
 
-      if(dbCoffeeStore && dbCoffeeStore.length > 0){
-        let count = votingCount + 1;
-        setVotingCount(count);
+      if (dbCoffeeStore && dbCoffeeStore.length > 0) {
+        setVotingCount((prev) => prev + 1);
       }
     } catch (err) {
-      console.log("Error upvoting the coffee store", err)
+      console.log("Error upvoting the coffee store", err);
+    } finally {
+      setIsVoting(false);
     }
-    
-  }
+  };
 
-  if(error) {
-    return <div>Something went wrong retrieving coffee store page</div>;
+  if (hasError) {
+    return (
+      <div className="flex min-h-screen w-full items-center justify-center bg-gray-50 px-4">
+        <div className="max-w-md rounded-2xl border border-red-200 bg-white p-8 text-center shadow-lg">
+          <h2 className="mb-3 text-2xl font-bold text-red-600">
+            ☕ Ops! Algo deu errado
+          </h2>
+
+          <p className="mb-6 text-gray-600 leading-relaxed">
+            Não foi possível carregar os detalhes desta cafeteria no momento.
+            Tente novamente em alguns instantes.
+          </p>
+
+          <Link href="/" className="inline-block rounded-lg bg-amber-600 px-5 py-2 text-white hover:bg-amber-700 transition">
+            Voltar para a página inicial
+          </Link>
+        </div>
+      </div>
+    );
   }
 
   //O que há dentro das chaves é uma concatenação do texto simples com i id gerado dinamicamente na URL desta página;
@@ -167,11 +206,22 @@ const CoffeeStore = (initialProps) => {
       </Head>
       <div className={styles.container}>
         <div className={styles.col1}>
-          <div className={styles.backToHomeLink}>
-            <Link legacyBehavior href="/">
-              <a>← Back to Home</a>
-            </Link>
-          </div>
+        <div className={styles.backToHomeLink}>
+          <button
+            onClick={handleBackHome}
+            disabled={isReturningHome}
+            className={styles.backButton}
+          >
+            {isReturningHome ? (
+              <>
+                <span className={styles.spinner}></span>
+                Voltando...
+              </>
+            ) : (
+              <>← Voltar ao início</>
+            )}
+          </button>
+        </div>
           <div className={styles.nameWrapper}>
             <h1 className={styles.name}>{name}</h1>
           </div>
@@ -204,8 +254,28 @@ const CoffeeStore = (initialProps) => {
             <Image src="/static/icons/star.svg" width={24} height="24"/>
             <p className={styles.text}>{votingCount}</p>
           </div>
-          <button className={styles.upvoteButton} onClick={handleUpvoteButton}>
-            Up vote!
+          <button
+            className={`
+              ${styles.upvoteButton}
+              flex items-center justify-center gap-2
+              transition-all duration-300
+              active:scale-95
+              disabled:opacity-70
+              disabled:cursor-not-allowed
+            `}
+            onClick={handleUpvoteButton}
+            disabled={isVoting}
+          >
+            {isVoting ? (
+              <>
+                <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></div>
+                Votando...
+              </>
+            ) : (
+              <>
+                ⭐ Votar!
+              </>
+            )}
           </button>
         </div>
       </div>  

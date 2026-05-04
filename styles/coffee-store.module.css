@@ -60,7 +60,7 @@
   flex-direction: column;
   margin-left: 0.5rem /* 8px */;
   align-self: center;
-  margin-top: 4rem /* 64px */;
+  margin-top: 7rem /* 64px */;
   color: rgba(55, 59, 100, 1);
 }
 
@@ -100,6 +100,58 @@
   background-color: var(--text-purple);
 }
 
+.backButton {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 20px;
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+
+  background: rgba(255, 255, 255, 0.15);
+  color: white;
+  font-weight: bold;
+  font-size: 16px;
+
+  backdrop-filter: blur(10px);
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+
+  transition: all 0.3s ease;
+}
+
+.backButton:hover {
+  background: rgba(255, 255, 255, 0.25);
+  transform: scale(1.05);
+}
+
+.backButton:active {
+  transform: scale(0.95);
+}
+
+.backButton:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid white;
+  border-top: 2px solid transparent;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 @media (min-width: 1024px) {
   .container {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -131,5 +183,9 @@
   .layout {
     padding-left: 1rem /* 16px */;
     padding-right: 1rem /* 16px */;
+  }
+
+  .col2 {
+    margin-top: 0;
   }
 }
