@@ -12,7 +12,11 @@ const getCoffeeStoreById = async (req,res) => {
       if(records.length !== 0){
         res.json(records)
       }else{
-        res.json({message: `id could not be found`})
+        if(records.length !== 0){
+          res.json(records)
+        }else{
+          res.json([])
+        }
       }
 
     }else{
